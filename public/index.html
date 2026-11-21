@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quản lý bot Telegram</title>
+<style>
+:root{--bg:#e8edf2;--pn:#fff;--tx:#15212c;--mu:#64768a;--ln:#d5dee7;--ac:#2481cc;--on:#fff;--er:#c8412f;--chat:#bcd3e4;--bub:#fff;--kb:rgba(36,129,204,.16)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0c131a;--pn:#141e28;--tx:#e5ecf2;--mu:#8a9db0;--ln:#233140;--ac:#4ea4ea;--on:#07121b;--er:#ef7b6b;--chat:#0e1822;--bub:#1d2b39;--kb:rgba(78,164,234,.2)}}
+:root[data-theme=dark]{--bg:#0c131a;--pn:#141e28;--tx:#e5ecf2;--mu:#8a9db0;--ln:#233140;--ac:#4ea4ea;--on:#07121b;--er:#ef7b6b;--chat:#0e1822;--bub:#1d2b39;--kb:rgba(78,164,234,.2)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1{font-size:26px;margin:0 0 16px;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
+input,textarea,select{width:100%;padding:9px 10px;border:1px solid var(--ln);border-radius:8px;background:transparent;color:var(--tx);font:inherit}
+textarea{min-height:84px;resize:vertical}
+input[type=checkbox]{width:auto}
+:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+button{padding:9px 16px;border:0;border-radius:8px;background:var(--ac);color:var(--on);font:inherit;font-weight:600;cursor:pointer}
+button.sec,button.link{background:transparent;color:var(--tx);border:1px solid var(--ln)}
+button.link{border:0;text-align:left;color:var(--mu);padding:7px 10px;font-weight:500}
+button.danger{background:transparent;color:var(--er);border:1px solid var(--ln)}
+.shell{display:none;min-height:100vh;grid-template-columns:220px 1fr}
+aside{background:var(--pn);border-right:1px solid var(--ln);padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px}
+.brand{padding:0 10px 14px;display:flex;flex-direction:column}.brand span{color:var(--mu);font-size:13px}
+nav{display:flex;flex-direction:column;gap:2px;flex:1}
+nav button{background:transparent;color:var(--tx);text-align:left;font-weight:500;padding:9px 10px}
+nav button.on{background:var(--kb);color:var(--ac);font-weight:700}
+main{padding:24px;max-width:1080px;width:100%}
+.view{display:none}.view.on{display:block}
+.panel{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px;margin-bottom:16px}
+.split{display:grid;grid-template-columns:1fr 330px;gap:16px;align-items:start}
+.phone{background:var(--chat);border:1px solid var(--ln);border-radius:16px;padding:14px;min-height:180px;position:sticky;top:16px}
+.msg{background:var(--bub);border-radius:14px 14px 14px 4px;max-width:92%;overflow:hidden}
+.msg img{width:100%;display:block}
+.tx{padding:8px 12px;white-space:pre-wrap;word-break:break-word}
+.tx a{color:var(--ac)}
+.kb{display:flex;gap:4px;margin-top:4px;max-width:92%}
+.kb span{flex:1;text-align:center;background:var(--kb);border-radius:8px;padding:6px 8px;font-size:13px;font-weight:600}
+.meta{color:var(--mu);font-size:13px}
+.bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{background:var(--pn);color:var(--tx);border:1px solid var(--ln);padding:6px 12px}
+.chip.on{border-color:var(--ac);color:var(--ac)}.chip.off{opacity:.5}
+.row2{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.chk{display:flex;gap:8px;align-items:center;margin:0;color:var(--tx);font-size:14px}
+.kpis{display:flex;flex-wrap:wrap;background:var(--pn);border:1px solid var(--ln);border-radius:12px;margin-bottom:16px}
+.kpis>div{flex:1;min-width:150px;padding:16px 18px;border-right:1px solid var(--ln)}.kpis>div:last-child{border:0}
+.kpis b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpis span{color:var(--mu);font-size:13px}
+.bars{display:flex;gap:10px;height:160px}
+.bars>div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;color:var(--mu)}
+.bars i{display:block;width:100%;background:var(--ac);border-radius:5px 5px 0 0;min-height:2px;margin-top:4px}
+.list>div{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--ln)}
+.list>div:first-child{border-top:0}
+hr{border:0;border-top:1px solid var(--ln);margin:18px 0}
+#login{max-width:340px;margin:16vh auto;padding:0 16px}
+#avatar{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--ln)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
+@media(max-width:860px){.shell{grid-template-columns:1fr}aside{position:static;height:auto}nav{flex-direction:row;flex-wrap:wrap}.split{grid-template-columns:1fr}.phone{position:static}main{padding:16px}}
+@media(prefers-reduced-motion:no-preference){.view.on{animation:in .15s ease-out}@keyframes in{from{opacity:.4}}}
+</style>
+</head>
+<body>
+<div id="login"><div class="panel">
+  <h1>Đăng nhập</h1>
+  <label for="pw">Mật khẩu quản trị</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <p><button onclick="login()">Đăng nhập</button></p>
+</div></div>
+
+<div id="app" class="shell">
+  <aside>
+    <div class="brand"><b id="bn"></b><span id="bu"></span></div>
+    <nav id="nav"></nav>
+    <button class="link" onclick="theme()">Đổi giao diện sáng/tối</button>
+    <button class="link" onclick="logout()">Đăng xuất</button>
+  </aside>
+  <main>
+    <div class="view" id="v-home"></div><div class="view" id="v-profile"></div><div class="view" id="v-welcome"></div>
+    <div class="view" id="v-commands"></div><div class="view" id="v-autos"></div><div class="view" id="v-send"></div><div class="view" id="v-chats"></div><div class="view" id="v-bot"></div><div class="view" id="v-menus"></div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+let T=localStorage.getItem('t'),S={},CUR='home',PVsrc=null,avatar=null;
+const SEL={commands:0,menus:0,autos:0},MSG={to:'chats',text:'',photo:'',buttons:'',at:''},MOD={chat:'all',user:'',days:'0',reason:'',hours:'24',single:true,out:''},CLN={chat:'',n:'10',un:'',user:'',out:''};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const NAV=[['home','Tổng quan'],['profile','Hồ sơ bot'],['welcome','Lời chào'],['commands','Lệnh'],['menus','Menu nút'],['autos','Tự động trả lời'],['bot','Setting Bot'],['send','Gửi tin và hẹn giờ'],['chats','Nhóm, kênh và người dùng']];
+const CFG={
+  commands:{title:'Lệnh',label:x=>'/'+(x.name||'…'),blank:{name:'',desc:'',text:'',photo:'',buttons:'',on:true},
+    fields:[['name','Tên lệnh (không có dấu /)'],['desc','Mô tả trong menu của Telegram'],['text','Nội dung trả lời','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','area']]},
+  menus:{title:'Menu nút (nhóm nút)',label:x=>x.name||'…',blank:{name:'',text:'',photo:'',buttons:'',back:'',on:true},
+    fields:[['name','Tên menu (chữ thường không dấu, không khoảng trắng)'],['text','Nội dung hiện ra khi mở menu','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Các nút trong menu','area'],['back','Nút quay lại: nhập menu:ten_menu hoặc /lenh (tuỳ chọn)']]},
+  autos:{title:'Tự động trả lời',label:x=>x.kw||'(từ khoá trống)',blank:{kw:'',text:'',photo:'',buttons:'',on:true},
+    fields:[['kw','Từ khoá: tin nhắn chứa cụm này sẽ được trả lời'],['text','Nội dung trả lời','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','area']]}
+};
+const KBHINT='Mỗi dòng là một hàng nút (một nút lẻ thì chỉ ghi một nút), các nút cùng hàng cách nhau bằng dấu ;. Mỗi nút viết “Tên | link”, “Tên | /lệnh” hoặc “Tên | menu:ten_menu” để bấm vào là hiện ra cả nhóm nút.';
+
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.i);toast.i=setTimeout(()=>t.style.display='none',3200)}
+async function api(p,b){
+  const r=await fetch('/api/'+p,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','x-token':T||''},body:b?JSON.stringify(b):undefined});
+  const j=await r.json();
+  if(r.status===401&&p!=='login')logout();
+  if(!r.ok)throw new Error(j.error||'Có lỗi xảy ra');
+  return j;
+}
+const run=async(fn,ok)=>{try{await fn();if(ok)toast(ok)}catch(e){toast(e.message)}};
+function theme(){const r=document.documentElement,d=r.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');r.dataset.theme=d==='dark'?'light':'dark';localStorage.setItem('th',r.dataset.theme)}
+if(localStorage.getItem('th'))document.documentElement.dataset.theme=localStorage.getItem('th');
+
+function logout(){localStorage.removeItem('t');T=null;$('app').style.display='none';$('login').style.display='block'}
+$('pw').addEventListener('keydown',e=>e.key==='Enter'&&login());
+const login=()=>run(async()=>{const j=await api('login',{password:$('pw').value});T=j.token;localStorage.setItem('t',T);await load()});
+
+async function load(){
+  S=await api('state');
+  S.w={welcome:S.welcome,welcomePhoto:S.welcomePhoto,welcomeButtons:S.welcomeButtons,groupWelcome:S.groupWelcome};
+  $('login').style.display='none';$('app').style.display='grid';
+  $('bn').textContent=S.p.name||'Bot';$('bu').textContent='@'+S.me.username+' · ID '+S.me.id;
+  $('nav').innerHTML=NAV.map(([k,l])=>`<button data-k="${k}" onclick="go('${k}')">${l}</button>`).join('');
+  go(CUR);
+}
+
+// ---- Xem trước tin nhắn kiểu Telegram ----
+const parseKb=t=>(t||'').split('\n').map(l=>l.split(';').map(b=>b.split('|').map(s=>s.trim())).filter(p=>p[0]&&p[1]).map(p=>p[0])).filter(r=>r.length);
+const fmt=s=>esc(s).replace(/{name}/g,'Minh').replace(/{username}/g,'@minh').replace(/{group}/g,'Nhóm của bạn')
+  .replace(/&lt;(\/?)(b|i|u|s|code|pre|strong|em)&gt;/g,'<$1$2>')
+  .replace(/&lt;a href=&quot;(https?:\/\/[^&"<>\s]+)&quot;&gt;/g,'<a href="$1" target="_blank" rel="noopener">').replace(/&lt;\/a&gt;/g,'</a>');
+function bubble(m){
+  return `<div class="msg">${m.photo?`<img src="${esc(m.photo)}" alt="" onerror="this.remove()">`:''}<div class="tx">${fmt(m.text)||'<span class="meta">Nội dung tin nhắn…</span>'}</div></div>`+
+    parseKb(m.buttons).map(r=>`<div class="kb">${r.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`).join('');
+}
+function pv(){const e=document.querySelector('.view.on .pv');if(e&&PVsrc)e.innerHTML=bubble(PVsrc())}
+function form(path,fields,o){
+  return fields.map(([k,l,t])=>`<label>${esc(l)}</label>`+(t==='area'
+    ?`<textarea oninput="${path}.${k}=this.value;pv()">${esc(o[k])}</textarea>`
+    :`<input value="${esc(o[k])}" oninput="${path}.${k}=this.value;pv()">`)).join('');
+}
+const phone='<div class="phone"><div class="pv"></div></div>';
+
+// ---- Các màn hình ----
+const R={
+  home(){
+    const d=S.days,mx=Math.max(1,...d.map(x=>x.msgs)),sum=k=>d.reduce((a,x)=>a+x[k],0);
+    const top=[...S.commands].filter(c=>c.uses).sort((a,b)=>b.uses-a.uses).slice(0,5);
+    $('v-home').innerHTML=`<h1>Tổng quan</h1>
+    <div class="kpis"><div><b>${S.totals.active}</b><span>người dùng đang nhận tin (${S.totals.users} tổng cộng)</span></div>
+    <div><b>${S.totals.chats}</b><span>nhóm và kênh</span></div><div><b>${sum('cmds')}</b><span>lệnh được gọi trong 7 ngày</span></div><div><b>${sum('msgs')}</b><span>tin nhắn nhận trong 7 ngày</span></div></div>
+    <div class="panel"><h2>Tin nhắn nhận mỗi ngày</h2><div class="bars">${d.map(x=>`<div title="${x.msgs} tin nhắn, ${x.cmds} lệnh">${x.msgs}<i style="height:${x.msgs/mx*110}px"></i>${x.date.slice(5)}</div>`).join('')}</div></div>
+    <div class="panel"><h2>Lệnh dùng nhiều nhất</h2><div class="list">${top.map(c=>`<div><span>/${esc(c.name)}</span><b>${c.uses}</b></div>`).join('')||'<span class="meta">Chưa có lượt dùng nào.</span>'}</div></div>`;
+  },
+  profile(){
+    $('v-profile').innerHTML=`<h1>Hồ sơ bot</h1><div class="panel">
+    ${form('S.p',[['name','Tên hiển thị'],['short','Giới thiệu ngắn, hiện ở trang thông tin bot (tối đa 120 ký tự)'],['desc','Mô tả, hiện khi mở khung chat trống (tối đa 512 ký tự)','area']],S.p)}
+    <p><button onclick="saveProfile()">Lưu hồ sơ</button></p><hr style="border:0;border-top:1px solid var(--ln);margin:18px 0">
+    <div class="bar" style="align-items:center"><img id="avatar" alt="Ảnh mới" ${avatar?`src="${avatar}"`:''}><input id="file" type="file" accept="image/*" onchange="pick(this)" style="flex:1"><button onclick="saveAvatar()">Đổi ảnh</button></div>
+    <p class="meta">ID và username của bot do Telegram cấp theo token nên không đổi được. Muốn đổi username, dùng @BotFather rồi gửi /setusername.</p></div>`;
+  },
+  welcome(){
+    PVsrc=()=>({text:S.w.welcome,photo:S.w.welcomePhoto,buttons:S.w.welcomeButtons});
+    $('v-welcome').innerHTML=`<h1>Lời chào</h1><div class="bar"><button onclick="saveConfig()">Lưu thay đổi</button></div><div class="split"><div class="panel">
+    ${form('S.w',[['welcome','Lời chào khi người dùng gửi /start. Dùng {name} để chèn tên','area'],['welcomePhoto','Link ảnh (tuỳ chọn)'],['welcomeButtons','Nút bấm','area']],S.w)}
+    <p class="meta">${KBHINT} Nội dung hỗ trợ &lt;b&gt;, &lt;i&gt;, &lt;a href="..."&gt;.</p>
+    ${form('S.w',[['groupWelcome','Chào thành viên mới vào nhóm (để trống nếu không dùng). Dùng {name} và {group}','area']],S.w)}</div>${phone}</div>`;pv();
+  },
+  commands:()=>lister('commands'),menus:()=>lister('menus'),autos:()=>lister('autos'),
+  bot(){
+    const s=S.settings,chats=[['all','Tất cả nhóm và kênh'],...S.chats.map(c=>[c.id,c.title])],now=Date.now();
+    CLN.chat=CLN.chat||String(S.chats[0]?.id??'');
+    const bans=S.bans.filter(b=>!b.until||b.until>now);
+    $('v-bot').innerHTML=`<h1>Setting Bot</h1>
+    <div class="panel"><h2>Cài đặt kiểm duyệt trong nhóm</h2>
+    <label class="chk"><input type="checkbox" ${s.voteKick?'checked':''} onchange="S.settings.voteKick=this.checked"> Bật vote kick: thành viên reply tin nhắn rồi gõ /votekick</label>
+    <div class="bar" style="margin-top:8px"><div style="flex:1"><label>Số phiếu để kick (từ 2 trở lên)</label><input type="number" min="2" max="50" value="${s.votes}" oninput="S.settings.votes=+this.value"></div>
+    <div style="flex:1"><label>Thời gian bỏ phiếu (phút)</label><input type="number" min="1" value="${s.voteMinutes}" oninput="S.settings.voteMinutes=+this.value"></div></div>
+    <label class="chk" style="margin-top:12px"><input type="checkbox" ${s.adminCmds?'checked':''} onchange="S.settings.adminCmds=this.checked"> Bật lệnh cho quản trị viên: /kick, /ban [số ngày], /unban, /xoa, /xoauser</label>
+    <p><button onclick="saveSettings()">Lưu cài đặt</button></p>
+    <p class="meta">Bot cần là quản trị viên nhóm và có quyền chặn thành viên. Vote kick không áp dụng với quản trị viên.</p></div>
+    <div class="panel"><h2>Quản lý thành viên</h2>
+    <label>Nhóm hoặc kênh</label><select onchange="MOD.chat=this.value">${chats.map(([v,l])=>`<option value="${esc(v)}" ${String(MOD.chat)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>
+    <label>Người dùng (ID hoặc @username)</label><input list="ppl" value="${esc(MOD.user)}" oninput="MOD.user=this.value">
+    <datalist id="ppl">${S.people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${p.username?' @'+esc(p.username):''}</option>`).join('')}</datalist>
+    <p class="meta">Danh sách gợi ý gồm những người bot đã thấy nhắn tin trong nhóm. Dùng @username thì người đó phải từng nhắn tin trong nhóm.</p>
+    <div class="bar"><button class="sec" onclick="doMod('kick')">Kick</button><button class="sec" onclick="doMod('unban')">Gỡ ban</button></div>
+    <hr><h2>Ban</h2>
+    <div class="bar"><div style="flex:1"><label>Số ngày (0 = vĩnh viễn)</label><input type="number" min="0" value="${esc(MOD.days)}" oninput="MOD.days=this.value"></div>
+    <div style="flex:2"><label>Lý do (tuỳ chọn)</label><input value="${esc(MOD.reason)}" oninput="MOD.reason=this.value"></div></div>
+    <p><button class="danger" onclick="doMod('ban')">Ban người dùng</button></p>
+    <hr><h2>Thêm user</h2>
+    <div class="bar" style="align-items:flex-end"><div style="flex:1"><label>Link hết hạn sau (giờ, 0 = không hết hạn)</label><input type="number" min="0" value="${esc(MOD.hours)}" oninput="MOD.hours=this.value"></div>
+    <label class="chk" style="flex:1;padding-bottom:10px"><input type="checkbox" ${MOD.single?'checked':''} onchange="MOD.single=this.checked"> Link chỉ dùng 1 lần</label></div>
+    <p><button onclick="doMod('invite')">Tạo link mời và gửi cho người này</button></p>
+    <p class="meta">Telegram không cho bot tự thêm người vào nhóm, nên bot tạo link mời rồi nhắn riêng cho người đó (nếu họ từng nhắn tin cho bot). Nếu người đó đang bị ban ở nhóm, bot sẽ gỡ ban trước.</p>
+    <p class="meta" style="word-break:break-all;user-select:all">${esc(MOD.out)}</p></div>
+    <div class="panel"><h2>Dọn tin nhắn</h2>
+    <label>Nhóm</label><select onchange="CLN.chat=this.value;R.bot()">${S.chats.map(c=>`<option value="${esc(c.id)}" ${String(CLN.chat)===String(c.id)?'selected':''}>${esc(c.title)}</option>`).join('')||'<option value="">Chưa có nhóm nào</option>'}</select>
+    <p class="meta">Bot đã ghi nhận <b>${S.logged[CLN.chat]||0}</b> tin trong nhóm này. Bot chỉ xoá được tin nó đã thấy và còn trong 48 giờ gần nhất, vì Telegram không cho bot đọc lại lịch sử chat.</p>
+    <p><button class="danger" onclick="doClean('all')">Xoá toàn bộ</button></p><hr>
+    <div class="bar" style="align-items:flex-end"><div style="flex:1"><label>Xoá số tin vừa gửi (1 đến 100)</label><input type="number" min="1" max="100" value="${esc(CLN.n)}" oninput="CLN.n=this.value"></div><button class="sec" onclick="doClean('last')">Xoá</button></div>
+    <div class="bar" style="align-items:flex-end"><div style="flex:2"><label>Xoá tin của người dùng (ID hoặc @username)</label><input list="ppl" value="${esc(CLN.user)}" oninput="CLN.user=this.value"></div><div style="flex:1"><label>Số tin (bỏ trống = tất cả)</label><input type="number" min="1" value="${esc(CLN.un)}" oninput="CLN.un=this.value"></div><button class="sec" onclick="doClean('user')">Xoá</button></div>
+    <p class="meta">Trong nhóm, quản trị viên reply một tin rồi gõ /xoa để xoá tin đó, hoặc dùng /xoa 20, /xoa all, /xoauser @username [số tin].</p>
+    <p class="meta">${esc(CLN.out)}</p></div>
+    <div class="panel"><h2>Tự xoá tin nhắn của bot</h2>
+    <label>Số giây trước khi xoá (0 = tắt)</label><input type="number" min="0" max="3600" value="${s.autoDelete}" oninput="S.settings.autoDelete=+this.value">
+    <p class="meta">Áp dụng cho tin bot trả lời lệnh, menu, lời chào và thông báo. Không áp dụng cho tin gửi từ mục "Gửi tin" và bảng vote kick. Đặt từ 1 đến 45 giây để xoá đúng giờ; trên 45 giây, bot xoá khi có hoạt động tiếp theo hoặc khi cron chạy.</p>
+    <p><button onclick="saveSettings()">Lưu cài đặt</button></p></div>
+    <div class="panel"><h2>Từ khoá cấm và gậy</h2>
+    <label>Từ khoá cấm (mỗi dòng một từ hoặc cụm từ)</label><textarea oninput="S.settings.badWords=this.value.split('\n')">${esc(s.badWords.join('\n'))}</textarea>
+    <p class="meta">Tin nhắn chứa từ khoá sẽ bị xoá và người gửi bị 1 gậy. Mặc định khớp nguyên từ, không phân biệt hoa thường. Thêm dấu * ở đầu dòng (ví dụ *t.me/) để khớp cả khi nằm trong chữ khác.</p>
+    <div class="bar" style="align-items:flex-end"><div style="flex:1"><label>Số gậy để ban vĩnh viễn</label><input type="number" min="1" max="50" value="${s.maxStrikes}" oninput="S.settings.maxStrikes=+this.value"></div>
+    <label class="chk" style="flex:2;padding-bottom:10px"><input type="checkbox" ${s.exemptAdmins?'checked':''} onchange="S.settings.exemptAdmins=this.checked"> Không áp dụng cho quản trị viên</label></div>
+    <p><button onclick="saveSettings()">Lưu cài đặt</button></p>
+    <h2 style="margin-top:14px">Danh sách gậy</h2><div class="list">${S.strikes.map(x=>`<div><span>${esc(x.name)} <span class="meta">(${esc(x.user)})</span><br><span class="meta">${esc(x.chat)} · ${x.n}/${s.maxStrikes} gậy</span></span><button class="sec" onclick="unstrike('${esc(x.key)}')">Xoá gậy</button></div>`).join('')||'<span class="meta">Chưa có ai bị đánh gậy.</span>'}</div></div>
+    <div class="panel"><h2>Danh sách đang bị ban</h2><div class="list">${bans.map(b=>`<div><span>${esc(b.name)} <span class="meta">(${esc(b.user)})</span><br><span class="meta">${esc(b.chat)} · ${b.until?'đến '+new Date(b.until).toLocaleString('vi-VN'):'vĩnh viễn'}${b.reason?' · '+esc(b.reason):''}</span></span><button class="sec" onclick="unban('${esc(b.chat_id)}','${esc(b.user)}')">Gỡ ban</button></div>`).join('')||'<span class="meta">Chưa có ai bị ban qua bot.</span>'}</div></div>`;
+  },
+  send(){
+    PVsrc=()=>MSG;
+    const opts=[['chats',`Tất cả nhóm và kênh (${S.totals.chats})`],['users',`Tất cả người dùng đang nhận tin (${S.totals.active})`],...S.chats.map(c=>[c.id,`${c.title} (${c.type})`])];
+    $('v-send').innerHTML=`<h1>Gửi tin và hẹn giờ</h1><div class="split"><div><div class="panel"><label>Gửi tới</label>
+    <select onchange="MSG.to=this.value">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(MSG.to)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>
+    ${form('MSG',[['text','Nội dung (hỗ trợ b, i, a href)','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','area']],MSG)}
+    <label>Hẹn giờ (bỏ trống để gửi ngay). Cần cron-job.org gọi /api/cron mỗi phút để gửi đúng giờ</label><input type="datetime-local" value="${esc(MSG.at)}" onchange="MSG.at=this.value">
+    <p><button onclick="doSend()">Gửi tin</button></p></div>
+    <div class="panel"><h2>Tin đã hẹn giờ</h2><div class="list">${S.scheduled.map(s=>`<div><span>${new Date(s.at).toLocaleString('vi-VN')}<br><span class="meta">${esc((s.text||'(ảnh)').slice(0,60))}</span></span><button class="danger" onclick="unsched('${s.id}')">Huỷ</button></div>`).join('')||'<span class="meta">Chưa có tin nào được hẹn giờ.</span>'}</div></div>
+    <div class="panel"><h2>Đợt gửi gần nhất</h2><div id="last"></div></div></div>${phone}</div>`;
+    lastHtml();pv();
+  },
+  chats(){
+    $('v-chats').innerHTML=`<h1>Nhóm, kênh và người dùng</h1><div class="panel"><div class="list">${S.chats.map(c=>`<div><span>${esc(c.title)}<br><span class="meta">${esc(c.type)} · ${esc(c.id)}${c.username?' · @'+esc(c.username):''}</span></span><button class="sec" onclick="MSG.to='${esc(c.id)}';go('send')">Gửi tin</button></div>`).join('')||'<span class="meta">Chưa có nhóm hoặc kênh nào. Hãy thêm bot vào một nhóm hoặc kênh.</span>'}</div></div>
+    <p class="meta">Với kênh, bot cần quyền quản trị viên để đăng bài. Bot tự cập nhật danh sách khi được thêm vào hoặc bị xoá khỏi nhóm, kênh.</p>`;
+  }
+};
+function go(v){
+  CUR=v;PVsrc=null;R[v]();
+  document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===v));
+  pv();window.scrollTo(0,0);
+}
+function lister(kind){
+  const L=S[kind],c=CFG[kind],i=Math.max(0,Math.min(SEL[kind],L.length-1)),o=L[i];
+  $('v-'+kind).innerHTML=`<h1>${c.title}</h1><div class="bar"><button onclick="saveConfig()">Lưu thay đổi</button><button class="sec" onclick="add('${kind}')">Thêm mới</button></div>
+  <div class="split"><div><div class="chips">${L.map((x,j)=>`<button class="chip ${j===i?'on':''} ${x.on===false?'off':''}" onclick="SEL.${kind}=${j};lister('${kind}')">${esc(c.label(x))}</button>`).join('')}</div>
+  ${o?`<div class="panel">${form(`S.${kind}[${i}]`,c.fields,o)}${kind==='menus'?`<p class="meta">Gắn vào bất kỳ nút nào bằng: <b>Tên | menu:${esc(o.name)}</b></p>`:''}<p class="meta">${KBHINT} Nội dung hỗ trợ {name}, &lt;b&gt;, &lt;i&gt;, &lt;a href="..."&gt;.</p>
+  <div class="row2"><label class="chk"><input type="checkbox" ${o.on!==false?'checked':''} onchange="S.${kind}[${i}].on=this.checked;lister('${kind}')"> Đang bật</label><button class="danger" onclick="del('${kind}',${i})">Xoá</button></div></div>`:'<p class="meta">Chưa có mục nào. Bấm “Thêm mới”.</p>'}</div>${phone}</div>`;
+  PVsrc=()=>o||{};pv();
+}
+const add=k=>{S[k].push({...CFG[k].blank});SEL[k]=S[k].length-1;lister(k)};
+const del=(k,i)=>{S[k].splice(i,1);SEL[k]=Math.max(0,i-1);lister(k)};
+
+// ---- Hành động ----
+const saveConfig=()=>run(async()=>{await api('config',{...S.w,commands:S.commands,menus:S.menus,autos:S.autos});await load()},'Đã lưu');
+const saveProfile=()=>run(async()=>{await api('profile',S.p);await load()},'Đã lưu hồ sơ');
+const saveAvatar=()=>avatar?run(()=>api('avatar',{dataUrl:avatar}),'Đã đổi ảnh đại diện'):toast('Hãy chọn ảnh trước');
+function pick(inp){
+  const f=inp.files[0];if(!f)return;const img=new Image();
+  img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=512;const s=Math.min(img.width,img.height);
+    c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,512,512);avatar=c.toDataURL('image/jpeg',.9);$('avatar').src=avatar};
+  img.src=URL.createObjectURL(f);
+}
+const unstrike=key=>run(async()=>{await api('strike',{key});await load()},'Đã xoá gậy');
+function doClean(mode){
+  if(!CLN.chat)return toast('Chưa có nhóm nào');
+  if(mode==='user'&&!CLN.user.trim())return toast('Nhập ID hoặc @username');
+  if(mode==='last'&&!(+CLN.n>0))return toast('Nhập số tin từ 1 đến 100');
+  if(mode==='all'&&!confirm('Xoá toàn bộ tin nhắn bot đã ghi nhận trong nhóm này?'))return;
+  run(async()=>{const r=await api('clean',{chat_id:CLN.chat,mode,n:mode==='user'?+CLN.un||0:+CLN.n,user:CLN.user.trim()});CLN.out=`Đã xoá ${r.deleted} tin nhắn.`;await load()});
+}
+const saveSettings=()=>run(async()=>{await api('settings',S.settings);await load()},'Đã lưu cài đặt');
+const unban=(c,u)=>run(async()=>{await api('mod',{action:'unban',chat_id:c,user:u});await load()},'Đã gỡ ban');
+function doMod(a){
+  if(a!=='invite'&&!MOD.user.trim())return toast('Nhập ID hoặc @username');
+  if(a==='invite'&&MOD.chat==='all')return toast('Hãy chọn một nhóm hoặc kênh cụ thể');
+  const where=MOD.chat==='all'?'TẤT CẢ nhóm và kênh':'nhóm đã chọn';
+  if((a==='kick'||a==='ban')&&!confirm(`${a==='kick'?'Kick':'Ban'} ${MOD.user} khỏi ${where}?`))return;
+  run(async()=>{
+    const u=MOD.user.trim(),r=await api('mod',{action:a,chat_id:MOD.chat,user:u,days:+MOD.days||0,reason:MOD.reason,hours:+MOD.hours||0,single:MOD.single});
+    MOD.out=a==='invite'?`Link mời: ${r.link}${u?(r.sent?' (đã gửi riêng cho người này)':' (người này chưa nhắn tin cho bot, hãy gửi link thủ công)'):''}`:`Thành công ${r.ok} nơi${r.errors.length?'. Lỗi: '+r.errors.join('; '):''}`;
+    await load();
+  });
+}
+const doSend=()=>run(async()=>{
+  const at=MSG.at?new Date(MSG.at).getTime():0,r=await api('send',{...MSG,at});
+  if(r.scheduled){toast('Đã hẹn giờ');MSG.text='';await load();}else{toast('Đang gửi…');pollLast();}
+});
+const unsched=id=>run(async()=>{await api('unschedule',{id});await load()},'Đã huỷ');
+function lastHtml(){
+  const l=S.last;if(!$('last'))return;
+  $('last').innerHTML=l?`${l.running?'Đang gửi… ':''}Thành công <b>${l.ok}</b> / ${l.total}${l.fail?`, lỗi <b>${l.fail}</b>`:''}<br><span class="meta">${new Date(l.ts).toLocaleString('vi-VN')}</span>`:'<span class="meta">Chưa gửi đợt nào.</span>';
+}
+async function pollLast(){try{S.last=await api('last');lastHtml();if(S.last?.running&&CUR==='send')setTimeout(pollLast,1500)}catch{}}
+
+if(T)load().catch(logout);
+</script>
+</body>
+</html>
