@@ -58,6 +58,12 @@ hr{border:0;border-top:1px solid var(--ln);margin:18px 0}
 #login{max-width:340px;margin:16vh auto;padding:0 16px}
 #avatar{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--ln)}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:8px;display:none;max-width:90%;z-index:9}
+.brow{border:1px solid var(--ln);border-radius:10px;padding:10px;margin-bottom:8px}
+.bh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mu);margin-bottom:8px}
+.bbtn{display:grid;grid-template-columns:1fr 150px 1.4fr 36px;gap:6px;margin-bottom:6px;align-items:start}
+.bbtn textarea{min-height:0;height:40px}
+button.sm{padding:4px 10px;font-size:13px;font-weight:500;background:transparent;color:var(--tx);border:1px solid var(--ln)}
+@media(max-width:860px){.bbtn{grid-template-columns:1fr 1fr}}
 @media(max-width:860px){.shell{grid-template-columns:1fr}aside{position:static;height:auto}nav{flex-direction:row;flex-wrap:wrap}.split{grid-template-columns:1fr}.phone{position:static}main{padding:16px}}
 @media(prefers-reduced-motion:no-preference){.view.on{animation:in .15s ease-out}@keyframes in{from{opacity:.4}}}
 </style>
@@ -92,13 +98,14 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const NAV=[['home','Tổng quan'],['profile','Hồ sơ bot'],['welcome','Lời chào'],['commands','Lệnh'],['menus','Menu nút'],['autos','Tự động trả lời'],['bot','Setting Bot'],['send','Gửi tin và hẹn giờ'],['chats','Nhóm, kênh và người dùng']];
 const CFG={
   commands:{title:'Lệnh',label:x=>'/'+(x.name||'…'),blank:{name:'',desc:'',text:'',photo:'',buttons:'',on:true},
-    fields:[['name','Tên lệnh (không có dấu /)'],['desc','Mô tả trong menu của Telegram'],['text','Nội dung trả lời','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','area']]},
+    fields:[['name','Tên lệnh (không có dấu /)'],['desc','Mô tả trong menu của Telegram'],['text','Nội dung trả lời','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','btn']]},
   menus:{title:'Menu nút (nhóm nút)',label:x=>x.name||'…',blank:{name:'',text:'',photo:'',buttons:'',back:'',on:true},
-    fields:[['name','Tên menu (chữ thường không dấu, không khoảng trắng)'],['text','Nội dung hiện ra khi mở menu','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Các nút trong menu','area'],['back','Nút quay lại: nhập menu:ten_menu hoặc /lenh (tuỳ chọn)']]},
+    fields:[['name','Tên menu (chữ thường không dấu, không khoảng trắng)'],['text','Nội dung hiện ra khi mở menu','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Các nút trong menu','btn'],['back','Nút quay lại (tuỳ chọn)','back']]},
   autos:{title:'Tự động trả lời',label:x=>x.kw||'(từ khoá trống)',blank:{kw:'',text:'',photo:'',buttons:'',on:true},
-    fields:[['kw','Từ khoá: tin nhắn chứa cụm này sẽ được trả lời'],['text','Nội dung trả lời','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','area']]}
+    fields:[['kw','Từ khoá: tin nhắn chứa cụm này sẽ được trả lời'],['text','Nội dung trả lời','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','btn']]}
 };
-const KBHINT='Mỗi dòng là một hàng nút (một nút lẻ thì chỉ ghi một nút), các nút cùng hàng cách nhau bằng dấu ;. Mỗi nút viết “Tên | link”, “Tên | /lệnh” hoặc “Tên | menu:ten_menu” để bấm vào là hiện ra cả nhóm nút.';
+const KBHINT='Mỗi nút có thể mở link, gửi tin nhắn, hiện popup, mở menu, chạy lệnh hoặc sao chép văn bản.';
+const KBHINT0='Mỗi dòng là một hàng nút (một nút lẻ thì chỉ ghi một nút), các nút cùng hàng cách nhau bằng dấu ;. Mỗi nút viết “Tên | link”, “Tên | /lệnh” hoặc “Tên | menu:ten_menu” để bấm vào là hiện ra cả nhóm nút.';
 
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.i);toast.i=setTimeout(()=>t.style.display='none',3200)}
 async function api(p,b){
@@ -126,7 +133,11 @@ async function load(){
 }
 
 // ---- Xem trước tin nhắn kiểu Telegram ----
-const parseKb=t=>(t||'').split('\n').map(l=>l.split(';').map(b=>b.split('|').map(s=>s.trim())).filter(p=>p[0]&&p[1]).map(p=>p[0])).filter(r=>r.length);
+const KINDS=[['url','Mở link'],['text','Gửi tin nhắn'],['alert','Hiện popup'],['menu','Mở menu nút'],['cmd','Chạy lệnh'],['copy','Sao chép văn bản']];
+const parseB=s=>{s=String(s||'').trim();if(s[0]==='['){try{return JSON.parse(s)}catch{return[]}}
+  return s.split('\n').map(l=>l.split(';').map(b=>{const[t,v]=b.split('|').map(x=>x.trim());if(!t||!v)return null;
+    return /^(https?|tg):\/\//.test(v)?{t,k:'url',v}:/^menu:/i.test(v)?{t,k:'menu',v:v.slice(5).trim()}:{t,k:'cmd',v:v.replace(/^\//,'')}}).filter(Boolean)).filter(r=>r.length)};
+const parseKb=t=>parseB(t).map(r=>r.filter(b=>b.t&&b.v).map(b=>b.t)).filter(r=>r.length);
 const fmt=s=>esc(s).replace(/{name}/g,'Minh').replace(/{username}/g,'@minh').replace(/{group}/g,'Nhóm của bạn')
   .replace(/&lt;(\/?)(b|i|u|s|code|pre|strong|em)&gt;/g,'<$1$2>')
   .replace(/&lt;a href=&quot;(https?:\/\/[^&"<>\s]+)&quot;&gt;/g,'<a href="$1" target="_blank" rel="noopener">').replace(/&lt;\/a&gt;/g,'</a>');
@@ -136,11 +147,34 @@ function bubble(m){
 }
 function pv(){const e=document.querySelector('.view.on .pv');if(e&&PVsrc)e.innerHTML=bubble(PVsrc())}
 function form(path,fields,o){
-  return fields.map(([k,l,t])=>`<label>${esc(l)}</label>`+(t==='area'
+  return fields.map(([k,l,t])=>`<label>${esc(l)}</label>`+(t==='btn'?`<div id="${bid(path,k)}">${btnEd(path,k)}</div>`:t==='back'?`<select onchange="${path}.${k}=this.value;pv()"><option value="">Không có nút quay lại</option>${S.menus.map(m=>`<option value="menu:${esc(m.name)}" ${o[k]==='menu:'+m.name?'selected':''}>Về menu: ${esc(m.name)}</option>`).join('')}${['start',...S.commands.map(c=>c.name)].map(n=>`<option value="/${esc(n)}" ${o[k]==='/'+n?'selected':''}>Chạy lệnh: /${esc(n)}</option>`).join('')}</select>`:t==='area'
     ?`<textarea oninput="${path}.${k}=this.value;pv()">${esc(o[k])}</textarea>`
     :`<input value="${esc(o[k])}" oninput="${path}.${k}=this.value;pv()">`)).join('');
 }
 const phone='<div class="phone"><div class="pv"></div></div>';
+const KPH={url:'https://… hoặc @username',text:'Nội dung bot sẽ gửi khi bấm nút',alert:'Nội dung popup (tối đa 200 ký tự)',copy:'Văn bản sẽ được sao chép (tối đa 256 ký tự)'};
+const ob=ref=>Function('return '+ref)();
+const bid=(ref,k)=>'be_'+(ref+k).replace(/\W/g,'_');
+function bval(a,b){
+  const on=`bs(${a},'v',this.value)`;
+  if(b.k==='menu'||b.k==='cmd'){
+    const L=b.k==='menu'?S.menus.map(m=>[m.name,m.name]):[['start','/start'],...S.commands.map(c=>[c.name,'/'+c.name])];
+    if(b.v&&!L.some(x=>x[0]===b.v))L.push([b.v,b.v]);
+    return `<select onchange="${on}"><option value="">${b.k==='menu'?'Chọn menu':'Chọn lệnh'}</option>${L.map(([v,l])=>`<option value="${esc(v)}" ${v===b.v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  }
+  return b.k==='url'?`<input placeholder="${KPH.url}" value="${esc(b.v)}" oninput="${on}">`:`<textarea placeholder="${esc(KPH[b.k])}" oninput="${on}">${esc(b.v)}</textarea>`;
+}
+function btnEd(ref,k){
+  const rows=parseB(ob(ref)[k]),a=(i,j)=>`'${ref}','${k}',${i},${j}`;
+  return rows.map((r,i)=>`<div class="brow"><div class="bh"><span>Hàng ${i+1}</span><span><button class="sm" onclick="bm('${ref}','${k}',${i},-1)">Lên</button> <button class="sm" onclick="bm('${ref}','${k}',${i},1)">Xuống</button></span></div>
+    ${r.map((b,j)=>`<div class="bbtn"><input placeholder="Tên nút" value="${esc(b.t)}" oninput="bs(${a(i,j)},'t',this.value)"><select onchange="bs(${a(i,j)},'k',this.value,1)">${KINDS.map(([v,l])=>`<option value="${v}" ${v===b.k?'selected':''}>${l}</option>`).join('')}</select>${bval(a(i,j),b)}<button class="sm" title="Xoá nút" onclick="bd(${a(i,j)})">✕</button></div>`).join('')}
+    <button class="sm" onclick="ba('${ref}','${k}',${i})">Thêm nút cùng hàng</button></div>`).join('')+`<button class="sec" onclick="ba('${ref}','${k}',-1)">Thêm hàng nút</button>`;
+}
+function bset(ref,k,rows,re){ob(ref)[k]=rows.length?JSON.stringify(rows):'';if(re)$(bid(ref,k)).innerHTML=btnEd(ref,k);pv()}
+function bs(ref,k,i,j,f,val,re){const rows=parseB(ob(ref)[k]);rows[i][j][f]=val;if(f==='k')rows[i][j].v='';bset(ref,k,rows,re)}
+function ba(ref,k,i){const rows=parseB(ob(ref)[k]),n={t:'',k:'url',v:''};if(i<0)rows.push([n]);else rows[i].push(n);bset(ref,k,rows,1)}
+function bd(ref,k,i,j){const rows=parseB(ob(ref)[k]);rows[i].splice(j,1);if(!rows[i].length)rows.splice(i,1);bset(ref,k,rows,1)}
+function bm(ref,k,i,d){const rows=parseB(ob(ref)[k]),j=i+d;if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]];bset(ref,k,rows,1)}
 
 // ---- Các màn hình ----
 const R={
@@ -163,7 +197,7 @@ const R={
   welcome(){
     PVsrc=()=>({text:S.w.welcome,photo:S.w.welcomePhoto,buttons:S.w.welcomeButtons});
     $('v-welcome').innerHTML=`<h1>Lời chào</h1><div class="bar"><button onclick="saveConfig()">Lưu thay đổi</button></div><div class="split"><div class="panel">
-    ${form('S.w',[['welcome','Lời chào khi người dùng gửi /start. Dùng {name} để chèn tên','area'],['welcomePhoto','Link ảnh (tuỳ chọn)'],['welcomeButtons','Nút bấm','area']],S.w)}
+    ${form('S.w',[['welcome','Lời chào khi người dùng gửi /start. Dùng {name} để chèn tên','area'],['welcomePhoto','Link ảnh (tuỳ chọn)'],['welcomeButtons','Nút bấm','btn']],S.w)}
     <p class="meta">${KBHINT} Nội dung hỗ trợ &lt;b&gt;, &lt;i&gt;, &lt;a href="..."&gt;.</p>
     ${form('S.w',[['groupWelcome','Chào thành viên mới vào nhóm (để trống nếu không dùng). Dùng {name} và {group}','area']],S.w)}</div>${phone}</div>`;pv();
   },
@@ -222,7 +256,7 @@ const R={
     const opts=[['chats',`Tất cả nhóm và kênh (${S.totals.chats})`],['users',`Tất cả người dùng đang nhận tin (${S.totals.active})`],...S.chats.map(c=>[c.id,`${c.title} (${c.type})`])];
     $('v-send').innerHTML=`<h1>Gửi tin và hẹn giờ</h1><div class="split"><div><div class="panel"><label>Gửi tới</label>
     <select onchange="MSG.to=this.value">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(MSG.to)===String(v)?'selected':''}>${esc(l)}</option>`).join('')}</select>
-    ${form('MSG',[['text','Nội dung (hỗ trợ b, i, a href)','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','area']],MSG)}
+    ${form('MSG',[['text','Nội dung (hỗ trợ b, i, a href)','area'],['photo','Link ảnh (tuỳ chọn)'],['buttons','Nút bấm','btn']],MSG)}
     <label>Hẹn giờ (bỏ trống để gửi ngay). Cần cron-job.org gọi /api/cron mỗi phút để gửi đúng giờ</label><input type="datetime-local" value="${esc(MSG.at)}" onchange="MSG.at=this.value">
     <p><button onclick="doSend()">Gửi tin</button></p></div>
     <div class="panel"><h2>Tin đã hẹn giờ</h2><div class="list">${S.scheduled.map(s=>`<div><span>${new Date(s.at).toLocaleString('vi-VN')}<br><span class="meta">${esc((s.text||'(ảnh)').slice(0,60))}</span></span><button class="danger" onclick="unsched('${s.id}')">Huỷ</button></div>`).join('')||'<span class="meta">Chưa có tin nào được hẹn giờ.</span>'}</div></div>
@@ -244,7 +278,7 @@ function lister(kind){
   const L=S[kind],c=CFG[kind],i=Math.max(0,Math.min(SEL[kind],L.length-1)),o=L[i];
   $('v-'+kind).innerHTML=`<h1>${c.title}</h1><div class="bar"><button onclick="saveConfig()">Lưu thay đổi</button><button class="sec" onclick="add('${kind}')">Thêm mới</button></div>
   <div class="split"><div><div class="chips">${L.map((x,j)=>`<button class="chip ${j===i?'on':''} ${x.on===false?'off':''}" onclick="SEL.${kind}=${j};lister('${kind}')">${esc(c.label(x))}</button>`).join('')}</div>
-  ${o?`<div class="panel">${form(`S.${kind}[${i}]`,c.fields,o)}${kind==='menus'?`<p class="meta">Gắn vào bất kỳ nút nào bằng: <b>Tên | menu:${esc(o.name)}</b></p>`:''}<p class="meta">${KBHINT} Nội dung hỗ trợ {name}, &lt;b&gt;, &lt;i&gt;, &lt;a href="..."&gt;.</p>
+  ${o?`<div class="panel">${form(`S.${kind}[${i}]`,c.fields,o)}${kind==='menus'?`<p class="meta">Để mở menu này, tạo một nút loại “Mở menu nút” ở lệnh, lời chào hoặc menu khác rồi chọn <b>${esc(o.name)}</b>.</p>`:''}<p class="meta">${KBHINT} Nội dung hỗ trợ {name}, &lt;b&gt;, &lt;i&gt;, &lt;a href="..."&gt;.</p>
   <div class="row2"><label class="chk"><input type="checkbox" ${o.on!==false?'checked':''} onchange="S.${kind}[${i}].on=this.checked;lister('${kind}')"> Đang bật</label><button class="danger" onclick="del('${kind}',${i})">Xoá</button></div></div>`:'<p class="meta">Chưa có mục nào. Bấm “Thêm mới”.</p>'}</div>${phone}</div>`;
   PVsrc=()=>o||{};pv();
 }
