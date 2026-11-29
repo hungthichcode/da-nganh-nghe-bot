@@ -16,7 +16,7 @@ const rcall = async (path, body) => {
 const redis = async (...cmd) => (await rcall('', cmd)).result;
 const rp = cmds => cmds.length ? rcall('/pipeline', cmds) : [];
 
-const DEFAULTS = () => ({ welcome: 'Xin chào {name}! 👋', welcomePhoto: '', welcomeButtons: '', groupWelcome: '', commands: [], autos: [], menus: [], people: {}, bans: [], votes: {}, settings: {}, texts: {}, strikes: {}, dels: [], chats: {}, users: {}, scheduled: [], last: null });
+const DEFAULTS = () => ({ welcome: 'Xin chào {name}! 👋', welcomePhoto: '', welcomeButtons: '', groupWelcome: '', commands: [], autos: [], menus: [], people: {}, bans: [], votes: {}, settings: {}, texts: {}, strikes: {}, dels: [], chats: {}, users: {}, scheduled: [], last: null, files: {}, welcomeFile: '' });
 let db, ME, dirty = false, loadedAt = 0;
 const pend = []; // các thao tác Redis đang chạy, phải đợi xong trước khi trả lời
 const save = () => { dirty = true; };
@@ -24,7 +24,7 @@ async function load() {
   if (db && (dirty || Date.now() - loadedAt < 2000)) return; // đang có thay đổi chưa lưu hoặc dữ liệu còn mới
   const v = await redis('GET', 'db');
   db = { ...DEFAULTS(), ...(v ? JSON.parse(v) : {}) };
-  db.settings = { voteKick: true, votes: 5, voteMinutes: 10, adminCmds: true, autoDelete: 0, badWords: [], maxStrikes: 5, exemptAdmins: true, ...db.settings };
+  db.settings = { voteKick: true, votes: 5, voteMinutes: 10, adminCmds: true, autoDelete: 0, badWords: [], maxStrikes: 5, exemptAdmins: true, storageChat: '', ...db.settings };
   loadedAt = Date.now();
 }
 async function commit() {
@@ -81,11 +81,15 @@ const fill = (s, u, c) => String(s || '')
   .replace(/{group}/g, esc(c?.title || ''));
 
 // Gửi tin có ảnh, định dạng HTML, nút bấm. Nếu HTML lỗi thì gửi lại dạng thường.
+const FILE_METHOD = { photo: 'sendPhoto', video: 'sendVideo', audio: 'sendAudio' };
+function kindOf(mime) { return /^image\//.test(mime) ? 'photo' : /^video\//.test(mime) ? 'video' : /^audio\//.test(mime) ? 'audio' : 'document'; }
 async function deliver(chat_id, m, u, c, ttl) {
-  const text = fill(m.text, u, c), reply_markup = keyboard(m.buttons);
-  const go = pm => m.photo
-    ? tg('sendPhoto', { chat_id, photo: m.photo, caption: text.slice(0, 1024), parse_mode: pm, reply_markup })
-    : tg('sendMessage', { chat_id, text: text || '…', parse_mode: pm, reply_markup });
+  const text = fill(m.text, u, c), reply_markup = keyboard(m.buttons), f = m.file && db.files[m.file];
+  const go = pm => {
+    if (f) { const method = FILE_METHOD[f.kind] || 'sendDocument'; return tg(method, { chat_id, [f.kind === 'document' ? 'document' : f.kind]: f.file_id, caption: text.slice(0, 1024) || undefined, parse_mode: pm, reply_markup }); }
+    if (m.photo) return tg('sendPhoto', { chat_id, photo: m.photo, caption: text.slice(0, 1024), parse_mode: pm, reply_markup });
+    return tg('sendMessage', { chat_id, text: text || '…', parse_mode: pm, reply_markup });
+  };
   let r;
   try { r = await go('HTML'); } catch (e) { if (/parse entities/i.test(e.message)) r = await go(undefined); else throw e; }
   track(chat_id, r.message_id, ttl);
@@ -110,7 +114,7 @@ async function syncMenu() {
 
 async function run(chat, name, user) {
   let c;
-  if (name === 'start') c = { text: db.welcome, photo: db.welcomePhoto, buttons: db.welcomeButtons };
+  if (name === 'start') c = { text: db.welcome, photo: db.welcomePhoto, file: db.welcomeFile, buttons: db.welcomeButtons };
   else { c = db.commands.find(x => x.name === name && x.on !== false); if (!c) return; pend.push(redis('HINCRBY', 'uses', name, 1)); }
   bump('cmds');
   await deliver(chat.id, c, user, chat);
@@ -424,6 +428,7 @@ app.get('/api/state', h(async (req, res) => {
     bans: db.bans.slice(-100).reverse(), strikes: Object.values(db.strikes).sort((a, b) => b.ts - a.ts).slice(0, 100),
     logged: Object.fromEntries(ids.map((id, i) => [id, lens[i].result || 0])), people: Object.values(db.people).slice(-500),
     chats: Object.values(db.chats), scheduled: db.scheduled.filter(s => !s.done), last: db.last, days,
+    files: Object.values(db.files), welcomeFile: db.welcomeFile, privateUsers: us.map(u => ({ id: u.id, name: u.name, username: u.username })),
     totals: { users: us.length, active: us.filter(u => !u.blocked).length, chats: ids.length }
   });
 }));
@@ -431,13 +436,13 @@ app.get('/api/last', (req, res) => res.json(db.last));
 
 app.post('/api/config', h(async (req, res) => {
   const b = req.body, str = x => String(x || ''), uses = Object.fromEntries(db.commands.map(c => [c.name, c.uses || 0]));
-  Object.assign(db, { welcome: str(b.welcome), welcomePhoto: str(b.welcomePhoto), welcomeButtons: str(b.welcomeButtons), groupWelcome: str(b.groupWelcome) });
+  Object.assign(db, { welcome: str(b.welcome), welcomePhoto: str(b.welcomePhoto), welcomeFile: str(b.welcomeFile), welcomeButtons: str(b.welcomeButtons), groupWelcome: str(b.groupWelcome) });
   db.commands = (b.commands || []).map(c => {
     const name = str(c.name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 32);
-    return { name, desc: str(c.desc), text: str(c.text), photo: str(c.photo), buttons: str(c.buttons), on: c.on !== false, uses: uses[name] || 0 };
+    return { name, desc: str(c.desc), text: str(c.text), photo: str(c.photo), file: str(c.file), buttons: str(c.buttons), on: c.on !== false, uses: uses[name] || 0 };
   }).filter(c => c.name && !RES.includes(c.name));
-  db.autos = (b.autos || []).map(a => ({ kw: str(a.kw).trim(), text: str(a.text), photo: str(a.photo), buttons: str(a.buttons), on: a.on !== false })).filter(a => a.kw);
-  db.menus = (b.menus || []).map(x => ({ name: str(x.name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40), text: str(x.text), photo: str(x.photo), buttons: str(x.buttons), back: str(x.back).trim(), on: x.on !== false })).filter(x => x.name);
+  db.autos = (b.autos || []).map(a => ({ kw: str(a.kw).trim(), text: str(a.text), photo: str(a.photo), file: str(a.file), buttons: str(a.buttons), on: a.on !== false })).filter(a => a.kw);
+  db.menus = (b.menus || []).map(x => ({ name: str(x.name).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 40), text: str(x.text), photo: str(x.photo), file: str(x.file), buttons: str(x.buttons), back: str(x.back).trim(), on: x.on !== false })).filter(x => x.name);
   save(); await syncMenu(); res.json({ ok: true });
 }));
 
@@ -449,6 +454,30 @@ app.post('/api/profile', h(async (req, res) => {
   res.json({ ok: true });
 }));
 
+
+app.post('/api/upload', h(async (req, res) => {
+  const m = /^data:([^;]+);base64,(.*)$/.exec(String(req.body.dataUrl || ''));
+  if (!m) throw new Error('Tệp không hợp lệ');
+  const mime = m[1], buf = Buffer.from(m[2], 'base64'), name = String(req.body.name || 'file').slice(0, 100);
+  if (buf.length > 4 * 1024 * 1024) throw new Error('Tệp quá lớn (tối đa 4MB trên Vercel)');
+  const chat_id = db.settings.storageChat;
+  if (!chat_id) throw new Error('Hãy chọn "Chat lưu trữ file" trong tab Setting Bot trước');
+  const kind = kindOf(mime), method = FILE_METHOD[kind] || 'sendDocument', field = kind === 'document' ? 'document' : kind;
+  const fd = new FormData();
+  fd.append('chat_id', String(chat_id));
+  fd.append(field, new Blob([buf], { type: mime }), name);
+  let r;
+  try { r = await tg(method, fd); } catch (e) { throw new Error('Không tải lên được, hãy kiểm tra chat lưu trữ: ' + e.message); }
+  tg('deleteMessage', { chat_id, message_id: r.message_id }).catch(() => {});
+  const file_id = kind === 'photo' ? r.photo[r.photo.length - 1].file_id : kind === 'video' ? r.video.file_id : kind === 'audio' ? r.audio.file_id : r.document.file_id;
+  const id = crypto.randomBytes(6).toString('hex');
+  db.files[id] = { id, name, kind, mime, size: buf.length, file_id, ts: Date.now() };
+  const ks = Object.keys(db.files); if (ks.length > 300) delete db.files[ks[0]];
+  save();
+  res.json({ id, name, kind, size: buf.length });
+}));
+app.post('/api/delfile', h(async (req, res) => { delete db.files[req.body.id]; save(); res.json({ ok: true }); }));
+
 app.post('/api/avatar', h(async (req, res) => {
   const f = new FormData();
   f.append('photo', JSON.stringify({ type: 'static', photo: 'attach://img' }));
@@ -458,9 +487,9 @@ app.post('/api/avatar', h(async (req, res) => {
 }));
 
 app.post('/api/send', h(async (req, res) => {
-  const { to, text, photo, buttons, at } = req.body;
-  if (!text && !photo) throw new Error('Cần có nội dung hoặc ảnh');
-  const msg = { to, text: text || '', photo: photo || '', buttons: buttons || '' };
+  const { to, text, photo, file, buttons, at } = req.body;
+  if (!text && !photo && !file) throw new Error('Cần có nội dung, ảnh hoặc tệp');
+  const msg = { to, text: text || '', photo: photo || '', file: file || '', buttons: buttons || '' };
   if (at && at > Date.now() + 30000) { db.scheduled.push({ ...msg, id: crypto.randomUUID(), at, done: false }); save(); return res.json({ scheduled: true }); }
   if (db.last?.running && Date.now() - db.last.ts < 120000) throw new Error('Đang có đợt gửi khác, hãy đợi xong');
   if (!targets(to).length) throw new Error('Không có người nhận');
@@ -476,7 +505,8 @@ app.post('/api/settings', h(async (req, res) => {
     voteKick: !!b.voteKick, adminCmds: !!b.adminCmds, exemptAdmins: b.exemptAdmins !== false,
     votes: clamp(b.votes, 2, 50, 5), voteMinutes: clamp(b.voteMinutes, 1, 1440, 10),
     autoDelete: Math.min(3600, Math.max(0, Math.round(b.autoDelete) || 0)), maxStrikes: clamp(b.maxStrikes, 1, 50, 5),
-    badWords: [...new Set((b.badWords || []).map(w => String(w).trim().toLowerCase()).filter(Boolean))].slice(0, 500)
+    badWords: [...new Set((b.badWords || []).map(w => String(w).trim().toLowerCase()).filter(Boolean))].slice(0, 500),
+    storageChat: String(b.storageChat || '').trim()
   };
   save(); await syncMenu(); res.json({ ok: true });
 }));
